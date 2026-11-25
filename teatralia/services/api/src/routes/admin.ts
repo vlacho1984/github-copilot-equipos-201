@@ -7,6 +7,7 @@ import { refundOrder, type RefundReason } from '../orders/refunds.js';
 import { resolveAdminTenant } from '../tenants/resolve.js';
 
 export const EMAIL_PROVIDERS = ['smtp', 'sendgrid', 'mailgun', 'ses', 'postmark'] as const;
+const CASE_STATUSES = new Set(['abierta', 'en curso', 'resuelta']);
 
 async function adminOf(req: FastifyRequest) {
   const tenant = await resolveAdminTenant(req);
@@ -223,5 +224,32 @@ export async function adminRoutes(app: FastifyInstance) {
       [t.id, req.query.status ?? null],
     );
     return r.rows;
+  });
+
+  app.get<{ Params: { id: string } }>('/api/admin/cases/:id', async (req) => {
+    const t = await adminOf(req);
+    const r = await pool.query(
+      `SELECT id, order_id, buyer_email, category, status, subject, body
+         FROM support_cases WHERE id = $1 AND tenant_id = $2`,
+      [req.params.id, t.id],
+    );
+    if (!r.rows[0]) throw new HttpError(404, 'incidencia no encontrada');
+    return r.rows[0];
+  });
+
+  app.patch<{ Params: { id: string }; Body: { status?: unknown } }>('/api/admin/cases/:id', async (req) => {
+    const t = await adminOf(req);
+    const status = req.body?.status;
+    if (typeof status !== 'string' || !CASE_STATUSES.has(status)) {
+      throw new HttpError(400, 'estado de incidencia no válido');
+    }
+
+    const r = await pool.query(
+      `UPDATE support_cases SET status = $1
+        WHERE id = $2 AND tenant_id = $3 RETURNING id, status`,
+      [status, req.params.id, t.id],
+    );
+    if (!r.rows[0]) throw new HttpError(404, 'incidencia no encontrada');
+    return r.rows[0];
   });
 }

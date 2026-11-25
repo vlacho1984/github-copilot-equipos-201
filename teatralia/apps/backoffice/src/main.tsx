@@ -4,7 +4,7 @@ import { admin, session, type Me } from './api.js';
 import { EventEditor } from './EventEditor.js';
 import { Login } from './Login.js';
 import { Cases, Dashboard, OrderSearch, OrderView } from './operations.js';
-import { Domains, Email, Events, Orders } from './sections.js';
+import { Domains, Email, Events, Orders, Venues } from './sections.js';
 
 function useHash() {
   const [hash, setHash] = useState(location.hash || '#/panel');
@@ -19,6 +19,7 @@ function useHash() {
 const NAV = [
   ['#/panel', 'Panel'],
   ['#/eventos', 'Eventos'],
+  ['#/recintos', 'Recintos'],
   ['#/pedidos', 'Pedidos'],
   ['#/incidencias', 'Incidencias'],
   ['#/dominios', 'Dominios'],
@@ -60,6 +61,8 @@ function App() {
           <Domains me={me} />
         ) : hash.startsWith('#/email') ? (
           <Email />
+        ) : hash.startsWith('#/recintos') ? (
+          <Venues />
         ) : order ? (
           <OrderView orderId={order[1]!} />
         ) : hash.startsWith('#/pedidos') ? (

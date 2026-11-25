@@ -17,7 +17,7 @@
     "3001": { "label": "Pagos (emulada)", "onAutoForward": "silent" },
     "5175": { "label": "Editor (microfrontend)", "onAutoForward": "silent" }
   },
-  "postCreateCommand": "sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client && make setup && npm --prefix teatralia/tools/mcp-teatralia install --no-audit --no-fund && make db-reset",
+  "postCreateCommand": "sudo -A apt-get update -qq && sudo -A apt-get install -y -qq postgresql-client libnss3 libnspr4 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 fonts-liberation && make setup && npm --prefix teatralia/tools/mcp-teatralia install --no-audit --no-fund && make db-reset",
   "customizations": {
     "vscode": {
       "extensions": ["GitHub.copilot", "GitHub.copilot-chat", "dbaeumer.vscode-eslint", "vitest.explorer"]

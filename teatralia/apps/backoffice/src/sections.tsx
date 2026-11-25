@@ -37,6 +37,29 @@ export function Events() {
   );
 }
 
+export function Venues() {
+  const { data, error } = useAdmin<{ id: string; name: string; city: string; capacity: number; accessible_seats: number }[]>('/venues');
+  return (
+    <section className="card">
+      <h2>Recintos</h2>
+      {error && <p role="alert">{error}</p>}
+      <table>
+        <thead><tr><th>Recinto</th><th>Ciudad</th><th>Aforo</th><th>Plazas de movilidad reducida</th></tr></thead>
+        <tbody>
+          {data?.map((venue) => (
+            <tr key={venue.id}>
+              <td><strong>{venue.name}</strong><br /><small>{venue.id}</small></td>
+              <td>{venue.city}</td>
+              <td>{venue.capacity}</td>
+              <td>{venue.accessible_seats}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 export function Domains({ me }: { me: Me }) {
   const { data, error, reload } = useAdmin<{ host: string }[]>('/domains');
   const [host, setHost] = useState('');

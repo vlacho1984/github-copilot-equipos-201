@@ -1,0 +1,60 @@
+sequenceDiagram
+  participant U
+  participant TI
+  participant API
+  participant DB
+  participant GW
+  participant REDIS
+  participant NO
+  participant EM
+
+  U->>TI: toggleSeat o setPassQuantity, carrito pasa de vacío a selección, context.tsx:42-61
+  TI->>TI: useCart calcula subtotal, gastos y total, máximo 10 entradas, context.tsx:27,76-81
+  U->>TI: submit pone Checkout en paying desde idle o error, Checkout.tsx:16-24
+  TI->>API: createOrder envía evento, email e items, api.ts:88-91
+  API->>API: publicRoutes valida que items sea un array, public.ts:74-86
+  API->>DB: createOrder libera reservas pending anteriores a 10 minutos, service.ts:19-26,30-34
+  alt Email inválido, evento inexistente o evento iniciado
+    API-->>TI: HTTP 400, 404 o 409, no se crea pedido ni entradas, public.ts:74-86, service.ts:30-46
+  else Butaca ocupada, pase insuficiente o importe inválido
+    API-->>TI: HTTP 409 o 400, no se crea pedido ni entradas, service.ts:47-76
+  else Pedido válido
+    API->>DB: calcOrderAmounts suma precios y gastos por entrada, máximo 10, pricing.ts:23-48
+    API->>DB: createOrder inserta pedido pending y entradas pending, service.ts:92-108, 001_init.sql:53-78
+    DB-->>API: commit, pedido pending y entradas pending
+    API-->>TI: HTTP 201, pedido pending y entradas pending, public.ts:80-86
+  end
+
+  TI->>API: payOrder envía tarjeta, pedido pending y entradas pending, Checkout.tsx:20-21, api.ts:93-95
+  API->>API: publicRoutes delega el pago a payOrder, public.ts:90-92
+  API->>DB: payOrder exige que el pedido exista y esté pending, service.ts:112-119
+  alt Pedido inexistente o estado distinto de pending
+    API-->>TI: HTTP 404 o 409, no se cobra ni cambian estados, service.ts:114-119
+  else Pedido pending
+    API->>GW: charge envía total, tarjeta y referencia, payments-client.ts:10-19, service.ts:121
+    GW->>GW: 4242 aprueba, 9995 espera 3 segundos y aprueba, 0002 rechaza por fondos insuficientes, gateway.ts:78-106
+    alt Pago aprobado
+      GW-->>API: HTTP 201, charge approved, pedido pending y entradas pending
+      API->>DB: payOrder pasa pedido a paid, registra paid_at y charge_id, entradas pasan a valid y reciben qr_token, service.ts:132-143
+      DB-->>API: commit, pedido paid y entradas valid
+      API->>REDIS: enqueueEmail añade order-confirmed con 3 intentos, queue.ts:19-23, service.ts:145
+      API-->>TI: payOrder devuelve paid, Checkout vacía carrito y pasa a paid, service.ts:146, Checkout.tsx:20-24
+      REDIS->>NO: Worker consume el job y ejecuta handle, index.ts:9-14, jobs.ts:82-90
+      NO->>DB: sendOrderConfirmed carga pedido paid y entradas valid, jobs.ts:27-41
+      DB-->>NO: datos del pedido y entradas, pedido paid y entradas valid
+      NO->>NO: genera QR y prepara el correo, jobs.ts:47-62
+      NO->>EM: provider.send envía correo con entradas y QR, jobs.ts:64
+      EM-->>NO: resultado del envío
+      NO->>DB: logEmail registra proveedor, destino y asunto, jobs.ts:20-23,65
+    else Pago rechazado
+      GW-->>API: HTTP 402, charge declined con motivo, pedido pending y entradas pending
+      API->>DB: payOrder pasa pedido a failed y entradas a void, service.ts:123-126
+      DB-->>API: commit, pedido failed y entradas void
+      API-->>TI: HTTP 402 pago rechazado, Checkout pasa a error y conserva carrito, service.ts:128, Checkout.tsx:22-24
+      Note over API,EM: No se encola correo ni se generan ni envían entradas
+    else Error distinto de rechazo o 402
+      GW-->>API: HTTP distinto de 402 o fallo de comunicación
+      API-->>TI: charge lanza error y payOrder no cambia pedido ni entradas, payments-client.ts:10-19
+      Note over API,EM: No se encola correo ni se vacía el carrito
+    end
+  end

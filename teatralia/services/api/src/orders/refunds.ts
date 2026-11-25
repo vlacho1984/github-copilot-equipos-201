@@ -16,8 +16,10 @@ export interface RefundableTicket {
 export function calcRefund(tickets: RefundableTicket[], reason: RefundReason): number {
   let total = 0;
   for (const t of tickets) {
-    if (reason === 'cancelación' || reason === 'aplazamiento') {
+    if (reason === 'cancelación') {
       total += t.price_cents + t.fee_cents;
+    } else if (reason === 'aplazamiento') {
+      total += t.price_cents;
     } else if (reason === 'petición del cliente') {
       // penalización del 10 %
       total += Math.floor(t.price_cents * 0.9);

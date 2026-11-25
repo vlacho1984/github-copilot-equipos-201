@@ -1,0 +1,1 @@
+- Descuentos: se aplican solo al precio de las entradas (nunca a los gastos), se redondean al céntimo sobre el total con Math.round y nunca superan el precio de las entradas.
