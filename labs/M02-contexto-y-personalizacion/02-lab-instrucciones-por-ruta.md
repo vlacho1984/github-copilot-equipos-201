@@ -44,6 +44,7 @@ tiene sus costumbres, y las del backoffice están en su código:
 | Cada pantalla carga sus datos con el hook `useAdmin<T>(ruta)` | `operations.tsx` y `sections.tsx` |
 | Importes con `formatEuros(cents)` y fechas con `formatDate(iso)` | `@teatralia/ui` |
 | Errores en `<p role="alert">` | Todas las pantallas |
+| Los datos de la API con `interface` propia (`OrderRow`, `Case`…) | `operations.tsx` sí; `sections.tsx` no |
 
 Un fichero `.github/instructions/*.instructions.md` lleva en su cabecera un patrón `applyTo`. VS Code lo añade a la
 petición **solo cuando hay en el contexto ficheros que casan con ese patrón**: el fichero activo en el editor, los que
@@ -59,6 +60,9 @@ cd teatralia
 grep -n "fetch(" apps/backoffice/src/*.ts apps/backoffice/src/*.tsx
 grep -c "useAdmin<" apps/backoffice/src/operations.tsx apps/backoffice/src/sections.tsx
 grep -n "from '@teatralia/ui'" apps/backoffice/src/*.tsx
+# Cómo se tipan los datos de la API: interface con nombre o tipo en línea
+grep -c "^interface " apps/backoffice/src/operations.tsx apps/backoffice/src/sections.tsx
+grep -c "useAdmin<{" apps/backoffice/src/operations.tsx apps/backoffice/src/sections.tsx
 ```
 
 **Resultado esperado:**
@@ -70,11 +74,20 @@ apps/backoffice/src/sections.tsx:6
 apps/backoffice/src/EventEditor.tsx:2:import { createApi, TeatraliaProvider, type EventInfo } from '@teatralia/ui';
 apps/backoffice/src/operations.tsx:1:import { formatDate, formatEuros } from '@teatralia/ui';
 apps/backoffice/src/sections.tsx:1:import { formatDate, formatEuros } from '@teatralia/ui';
+apps/backoffice/src/operations.tsx:5
+apps/backoffice/src/sections.tsx:0
+apps/backoffice/src/operations.tsx:0
+apps/backoffice/src/sections.tsx:5
 ```
 
 **Cómo se lee:** solo `api.ts` llama a `fetch`; las pantallas de `operations.tsx` y `sections.tsx` usan `useAdmin`
 (cada fichero tiene su propia copia del hook, de ahí la línea de más) y los formatos de `@teatralia/ui`.
 Una pantalla nueva con un `fetch` directo funcionaría a medias: sin la cabecera `authorization`, la API responde 401.
+
+Los modelos no siguen una sola costumbre: `operations.tsx` declara cada respuesta con su `interface` (`OrderRow`,
+`Case`…), pero `sections.tsx` escribe el modelo en línea, dentro de `useAdmin<{ id: string; … }[]>`. Copilot imita
+el fichero que tiene abierto: si pides la pantalla con `sections.tsx` delante, lo normal es que repita el tipo en
+línea. Lo decide el equipo, no el fichero, así que va a las instrucciones.
 
 ### 2 — Escribe las instrucciones del backoffice
 
@@ -95,6 +108,7 @@ description: Convenciones del backoffice de Teatralia (React)
 
 - Llama a la API solo con `admin<T>(ruta)` de `apps/backoffice/src/api.ts`. Nunca `fetch` directo: `admin` pone el token del promotor.
 - Carga los datos de una pantalla con el hook `useAdmin<T>(ruta)` del mismo fichero.
+- Cada modelo de datos de la API se declara como `interface` con nombre en singular (`Venue`, `OrderRow`…) encima del componente, y `useAdmin` la usa: `useAdmin<Venue[]>(…)`. Nunca escribas el modelo en línea dentro de `useAdmin<{ … }>`, aunque el fichero lo haga así.
 - Importes con `formatEuros(cents)` y fechas con `formatDate(iso)` de `@teatralia/ui`. Nunca formatees a mano.
 - Cada pantalla es un `<section className="card">` con su `<h2>`; los errores, en `<p role="alert">`.
 - Una pantalla nueva se registra en `NAV` y en el enrutado por hash de `main.tsx`.
@@ -112,6 +126,10 @@ description: Convenciones del backoffice de Teatralia (React)
 ---
 ```
 
+**Cómo se lee:** la regla de los modelos es la única que **contradice** el fichero que vas a tener abierto
+(`sections.tsx` los escribe en línea). Si en el paso 4 aparece una `interface` nueva, no la ha copiado del código:
+la ha sacado de las instrucciones.
+
 ### 3 — Pide la pantalla con un fichero del backoffice abierto
 
 Abres `sections.tsx` para que el fichero activo case con el patrón y pides la pantalla sin repetir ninguna regla.
@@ -125,11 +143,13 @@ Añade al backoffice una pantalla "Recintos" que liste los recintos del promotor
 aforo y plazas de movilidad reducida (GET /api/admin/venues ya existe), con su entrada en el menú.
 ```
 
-4. Revisa el diff (lo normal: `sections.tsx` y `main.tsx`) y pulsa **Keep**.
+4. Revisa el diff (lo normal: `sections.tsx` y `main.tsx`) y pulsa **Keep** una sola vez. Si repites el prompt,
+   el agente puede añadir una segunda `Venues` en el mismo fichero.
 
 **Qué debe contener la respuesta** (varía en cada ejecución):
 
-- Un componente nuevo (por ejemplo `Venues`) que usa `useAdmin<…>('/venues')`, no `fetch`.
+- Una `interface Venue` (o nombre parecido) con `id`, `name`, `city`, `capacity` y `accessible_seats`.
+- Un componente nuevo (por ejemplo `Venues`) que usa `useAdmin<Venue[]>('/venues')`, no `fetch`.
 - `<section className="card">`, `<h2>Recintos</h2>` y el error en `<p role="alert">`.
 - Una entrada `['#/recintos', 'Recintos']` en `NAV` y su rama en el enrutado de `main.tsx`.
 - En la lista de referencias de la respuesta (**Used n references**), `.github/instructions/backoffice.instructions.md`.
@@ -139,17 +159,19 @@ aforo y plazas de movilidad reducida (GET /api/admin/venues ya existe), con su e
 Buscas en el código generado lo que las reglas prohíben y compilas el backoffice.
 
 ```bash
-# Desde teatralia/: sigue habiendo un único fetch, la pantalla usa useAdmin y compila
+# Desde teatralia/: un único fetch, el modelo con interface, una sola pantalla Venues y compila
 cd teatralia
 grep -n "fetch(" apps/backoffice/src/*.ts apps/backoffice/src/*.tsx
-grep -n "useAdmin<Venue" apps/backoffice/src/sections.tsx
+grep -n "^interface Venue\|('/venues')\|export function Venues" apps/backoffice/src/sections.tsx
 npm run typecheck -w @teatralia/backoffice
 ```
 
-**Resultado esperado** (solución de referencia; el número de línea y el nombre del tipo pueden cambiar):
+**Resultado esperado** (solución de referencia; los números de línea y el nombre del tipo pueden cambiar):
 
 ```text
 apps/backoffice/src/api.ts:10:  const res = await fetch(`/api/admin${path}`, {
+204:interface Venue {
+209:export function Venues() {
 210:  const { data, error } = useAdmin<Venue[]>('/venues');
 
 > typecheck
@@ -157,9 +179,14 @@ apps/backoffice/src/api.ts:10:  const res = await fetch(`/api/admin${path}`, {
 
 ```
 
-**Cómo se lee:** el único `fetch` sigue siendo el de `api.ts`; la pantalla nueva carga con `useAdmin`; `tsc` termina
-sin errores. Si aparece un segundo `fetch`, la regla no se ha aplicado o Copilot la ha ignorado: pídele que use
-`admin`/`useAdmin` y vuelve a comprobar.
+**Cómo se lee:** el único `fetch` sigue siendo el de `api.ts`; el modelo es una `interface` y la pantalla la usa en
+`useAdmin<Venue[]>`; hay una sola `export function Venues`; `tsc` termina sin errores.
+
+- Un segundo `fetch`: la regla no se ha aplicado o Copilot la ha ignorado. Pídele que use `admin`/`useAdmin`.
+- Sin línea `interface` y con `useAdmin<{` delante de `('/venues')`: Copilot ha copiado el estilo de `sections.tsx`
+  en lugar de seguir la regla. Mira si `backoffice.instructions.md` está en las referencias y pídele «Sigue las
+  instrucciones del backoffice para el modelo de Venues».
+- Dos `export function Venues`: el cambio se aplicó dos veces. Borra una entera y vuelve a compilar.
 
 ### 5 — Compruébalo en el backoffice
 
@@ -359,6 +386,8 @@ puede deducir de un solo fichero.
 |---------|----------------|-----------------|
 | `backoffice.instructions.md` nunca aparece en las referencias | El patrón no incluye `teatralia/` o el fichero no acaba en `.instructions.md` | `applyTo: "teatralia/apps/backoffice/**"` y nombre `*.instructions.md` |
 | Aparece en preguntas sobre la API | Hay una pestaña del backoffice como fichero activo o adjunta | Cierra esas pestañas y pregunta en una conversación nueva |
+| `useAdmin<{ id: string; … }[]>('/venues')` sin `interface` | Copilot imita `sections.tsx`; la regla de modelos no llegó o la ignoró | Comprueba las referencias y pide que siga las instrucciones para el modelo |
+| `tsc`: `Duplicate function implementation` en `sections.tsx` | `Venues` está dos veces (prompt repetido o dos **Keep**) | Borra una de las dos funciones |
 | La pantalla **Recintos** sale vacía con un error 401 | El código generado usa `fetch` directo, sin token | Pide que use `useAdmin('/venues')` |
 | `npm run typecheck` falla en `main.tsx` | Falta `Venues` en el `import` de `./sections.js` | Añádelo y vuelve a compilar |
 | La cabecera se muestra como texto en la respuesta | Faltan las líneas `---` o hay espacios antes | La primera línea del fichero tiene que ser `---` |
@@ -381,7 +410,8 @@ fichero activo / adjuntos / editados  ──casa con applyTo?──►  sí: se 
 |-----------|-----------|
 | Patrón desde la raíz del workspace | `teatralia/apps/backoffice/**` |
 | Reglas que solo valen en esa ruta | `admin()`, `useAdmin`, `formatEuros`, `NAV` |
-| Comprobables con `grep` o el compilador | Un único `fetch`; `tsc` sin errores |
+| Decisiones del equipo que el código no muestra igual en todos los ficheros | Modelos con `interface`, aunque `sections.tsx` los escriba en línea |
+| Comprobables con `grep` o el compilador | Un único `fetch`; `interface Venue`; `tsc` sin errores |
 | Visibles en la respuesta | `backoffice.instructions.md` en las referencias |
 
 ### Dónde se rompen y cómo lo has detectado
