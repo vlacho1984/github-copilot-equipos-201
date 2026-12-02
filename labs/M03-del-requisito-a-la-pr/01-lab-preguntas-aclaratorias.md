@@ -211,18 +211,24 @@ sin términos técnicos.
 **Qué debe contener la respuesta:** preguntas sin `sold_out`, `UPDATE` ni nombres de tablas, cada una con opciones.
 Revisa que ninguna pregunta tenga ya respuesta en los pasos 3 a 6 y que la del Concierto de Navidad esté la primera.
 
-Después, publícala en el issue de tu fork. Guarda el texto corregido en `/tmp/tea-103-preguntas.md` y:
+Después, publícala como comentario en el issue TEA-103 de tu fork, desde la web de GitHub:
 
-```bash
-# Número del issue TEA-103 en tu fork
-gh issue list --search "TEA-103 in:title" --json number,title
-# Comenta el issue con tus preguntas (cambia 3 por el número que te haya salido)
-gh issue comment 3 --body-file /tmp/tea-103-preguntas.md
-```
+1. Abre tu fork en GitHub (`https://github.com/<tu-usuario>/github-copilot-equipos-201`). Si no ves la pestaña
+   **Issues**, actívala: **Settings** → **General** → **Features** → marca **Issues**. Los forks nacen con los
+   issues desactivados.
+2. Si la pestaña **Issues** está vacía, crea los issues del backlog desde la terminal del Codespace (una sola vez por
+   fork):
 
-**Resultado esperado:** `gh issue comment` imprime la URL del comentario
-(`https://github.com/<tu-usuario>/github-copilot-equipos-201/issues/3#issuecomment-…`). En la pestaña **Issues**
-del fork, TEA-103 muestra tu comentario.
+   ```bash
+   # Crea un issue por cada fichero teatralia/docs/backlog/TEA-*.md
+   make backlog
+   ```
+
+3. En **Issues**, abre **TEA-103 · Lista de espera para eventos agotados**, pega tu lista en el cuadro de comentario
+   del final y pulsa **Comment**.
+
+**Resultado esperado:** TEA-103 muestra tu comentario debajo de la petición del Olivo, con las preguntas numeradas y
+la del Concierto de Navidad la primera.
 
 <details>
 <summary>Una lista de referencia</summary>
@@ -351,7 +357,9 @@ que su nombre dice; un nombre (`sold_out`) no es una definición.
 | La lista A no cita ficheros | Falta `#codebase` o Copilot no ha encontrado nada | Añade `#codebase` o adjunta `#file:` concretos (`config.ts`, `orders/service.ts`) |
 | `curl: (7) Failed to connect to localhost port 3000` | `make up` no está en marcha | Arráncalo en otra terminal: `make up` |
 | `psql: error: connection to server … failed` | Fuera del Codespace o sin la base de datos levantada | Dentro del Codespace, `echo $DATABASE_URL` debe mostrar la URL; si no, `make db-reset` |
-| `gh issue comment` dice `no issues match` o `could not resolve` | Los issues del backlog no están creados en tu fork | `make backlog` y repite `gh issue list` |
+| El fork no tiene pestaña **Issues**, o `make backlog` dice `has disabled issues` | Los forks nacen con los issues desactivados | En el fork: **Settings** → **General** → **Features** → **Issues**; después `make backlog` |
+| `make backlog` dice `please run gh repo set-default` | El Codespace de un fork tiene dos remotos (`origin` y `upstream`) y `gh` no sabe cuál usar | `gh repo set-default <tu-usuario>/github-copilot-equipos-201` y repite `make backlog` |
+| TEA-103 no aparece en **Issues** | Los issues del backlog no están creados en tu fork | `make backlog` en la terminal del Codespace |
 
 ## Conclusiones
 
